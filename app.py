@@ -4,379 +4,388 @@ import pandas as pd
 import numpy as np
 import plotly.graph_objects as go
 
+# ── PAGE SETUP ──
 st.set_page_config(page_title="Pig Analytics", page_icon="🐷", layout="wide")
 
-# ── TITLE ──
-st.markdown("""
-<div style="background:linear-gradient(135deg,#FF6B6B,#4ECDC4);padding:20px;
-border-radius:10px;text-align:center;color:white;">
-<h1>🐷 Pig Analytics – Big Data Replica in Python</h1>
-<p>World Market Indices • Correlation Analysis • Sankey Diagram • AI Insights</p>
-<p style="font-size:12px;">Apache Pig Operations Replicated | No API Key Needed</p>
-</div>""", unsafe_allow_html=True)
+# ── TITLE BANNER ──
+st.markdown(
+    """
+    <div style="background: linear-gradient(135deg, #FF6B6B, #4ECDC4); padding: 20px; border-radius: 10px; text-align: center; color: white;">
+        <h1 style="margin:0;">🐷 Pig Analytics – Big Data Replica in Python</h1>
+        <p style="margin:5px 0 0 0; font-size: 16px;">World Market Indices • Correlation Analysis • Sankey Diagram • AI Insights</p>
+        <p style="margin:3px 0 0 0; font-size: 12px;">Apache Pig Operations Replicated | No API Key Required</p>
+    </div>
+    """,
+    unsafe_allow_html=True
+)
+st.write("")
 
-# ── 60 WORLD INDICES (reliable ones) ──
+# ── 60 WORLD INDICES ──
 INDICES = {
     "S&P 500": "^GSPC", "Dow Jones": "^DJI", "NASDAQ": "^IXIC",
     "Russell 2000": "^RUT", "NYSE Composite": "^NYA", "S&P 100": "^OEX",
-    "S&P MidCap 400": "^MID", "VIX": "^VIX", "Semiconductor": "^SOX",
+    "S&P MidCap 400": "^MID", "VIX Index": "^VIX", "Semiconductor": "^SOX",
     "TSX Canada": "^GSPTSE", "IPC Mexico": "^MXX", "Wilshire 5000": "^W5000",
     "FTSE 100": "^FTSE", "DAX": "^GDAXI", "CAC 40": "^FCHI",
-    "Euro Stoxx 50": "^STOXX50E", "AEX": "^AEX", "IBEX 35": "^IBEX",
+    "Euro Stoxx 50": "^STOXX50E", "AEX Amsterdam": "^AEX", "IBEX 35": "^IBEX",
     "FTSE MIB": "FTSEMIB.MI", "Swiss SMI": "^SSMI", "OMX Stockholm": "^OMX",
     "BEL 20": "^BFX", "ATX Austria": "^ATX", "PSI 20": "PSI20.LS",
-    "OMX Helsinki": "^OMXH25", "Oslo": "^OSEAX",
-    "Nikkei 225": "^N225", "Hang Seng": "^HSI", "Shanghai": "000001.SS",
-    "Shenzhen": "399001.SZ", "CSI 300": "000300.SS", "Straits Times": "^STI",
-    "ASX 200": "^AXJO", "All Ordinaries": "^AORD", "Sensex": "^BSESN",
-    "Nifty 50": "^NSEI", "KOSPI": "^KS11", "Taiwan": "^TWII",
-    "Jakarta": "^JKSE", "Malaysia": "^KLSE", "NZX 50": "^NZ50",
-    "Philippines": "PSEI.PS", "SET Thailand": "^SET.BK",
-    "Bovespa": "^BVSP", "MERVAL": "^MERV", "IPSA Chile": "^IPSA",
-    "TA-125": "^TA125.TA", "JSE Top 40": "^J200.JO",
-    "EFA ETF": "EFA", "EEM ETF": "EEM", "VGK ETF": "VGK",
-    "VPL ETF": "VPL", "VWO ETF": "VWO", "SPY ETF": "SPY",
+    "OMX Helsinki": "^OMXH25", "Oslo OBX": "^OSEAX",
+    "Nikkei 225": "^N225", "Hang Seng": "^HSI", "Shanghai Composite": "000001.SS",
+    "Shenzhen Component": "399001.SZ", "CSI 300": "000300.SS", "Straits Times": "^STI",
+    "ASX 200": "^AXJO", "All Ordinaries": "^AORD", "BSE Sensex": "^BSESN",
+    "Nifty 50": "^NSEI", "KOSPI": "^KS11", "Taiwan Weighted": "^TWII",
+    "Jakarta Composite": "^JKSE", "KLCI Malaysia": "^KLSE", "NZX 50": "^NZ50",
+    "PSEi Philippines": "PSEI.PS", "SET Thailand": "^SET.BK",
+    "Bovespa Brazil": "^BVSP", "MERVAL Argentina": "^MERV", "IPSA Chile": "^IPSA",
+    "TA-125 Israel": "^TA125.TA", "JSE Top 40": "^J200.JO",
+    "EFA International": "EFA", "EEM Emerging": "EEM", "VGK Europe ETF": "VGK",
+    "VPL Pacific ETF": "VPL", "VWO EM ETF": "VWO", "SPY US ETF": "SPY"
 }
 
 REGIONS = {
-    "S&P 500":"🇺🇸 NA","Dow Jones":"🇺🇸 NA","NASDAQ":"🇺🇸 NA",
-    "Russell 2000":"🇺🇸 NA","NYSE Composite":"🇺🇸 NA","S&P 100":"🇺🇸 NA",
-    "S&P MidCap 400":"🇺🇸 NA","VIX":"🇺🇸 NA","Semiconductor":"🇺🇸 NA",
-    "TSX Canada":"🇨🇦 NA","IPC Mexico":"🇲🇽 NA","Wilshire 5000":"🇺🇸 NA",
-    "FTSE 100":"🇬🇧 EU","DAX":"🇩🇪 EU","CAC 40":"🇫🇷 EU",
-    "Euro Stoxx 50":"🇪🇺 EU","AEX":"🇳🇱 EU","IBEX 35":"🇪🇸 EU",
-    "FTSE MIB":"🇮🇹 EU","Swiss SMI":"🇨🇭 EU","OMX Stockholm":"🇸🇪 EU",
-    "BEL 20":"🇧🇪 EU","ATX Austria":"🇦🇹 EU","PSI 20":"🇵🇹 EU",
-    "OMX Helsinki":"🇫🇮 EU","Oslo":"🇳🇴 EU",
-    "Nikkei 225":"🇯🇵 APAC","Hang Seng":"🇭🇰 APAC","Shanghai":"🇨🇳 APAC",
-    "Shenzhen":"🇨🇳 APAC","CSI 300":"🇨🇳 APAC","Straits Times":"🇸🇬 APAC",
-    "ASX 200":"🇦🇺 APAC","All Ordinaries":"🇦🇺 APAC","Sensex":"🇮🇳 APAC",
-    "Nifty 50":"🇮🇳 APAC","KOSPI":"🇰🇷 APAC","Taiwan":"🇹🇼 APAC",
-    "Jakarta":"🇮🇩 APAC","Malaysia":"🇲🇾 APAC","NZX 50":"🇳🇿 APAC",
-    "Philippines":"🇵🇭 APAC","SET Thailand":"🇹🇭 APAC",
-    "Bovespa":"🇧🇷 SA","MERVAL":"🇦🇷 SA","IPSA Chile":"🇨🇱 SA",
-    "TA-125":"🇮🇱 MEA","JSE Top 40":"🇿🇦 MEA",
-    "EFA ETF":"🌍 ETF","EEM ETF":"🌍 ETF","VGK ETF":"🌍 ETF",
-    "VPL ETF":"🌍 ETF","VWO ETF":"🌍 ETF","SPY ETF":"🌍 ETF",
+    "S&P 500": "NA", "Dow Jones": "NA", "NASDAQ": "NA", "Russell 2000": "NA",
+    "NYSE Composite": "NA", "S&P 100": "NA", "S&P MidCap 400": "NA", "VIX Index": "NA",
+    "Semiconductor": "NA", "TSX Canada": "NA", "IPC Mexico": "NA", "Wilshire 5000": "NA",
+    "FTSE 100": "EU", "DAX": "EU", "CAC 40": "EU", "Euro Stoxx 50": "EU",
+    "AEX Amsterdam": "EU", "IBEX 35": "EU", "FTSE MIB": "EU", "Swiss SMI": "EU",
+    "OMX Stockholm": "EU", "BEL 20": "EU", "ATX Austria": "EU", "PSI 20": "EU",
+    "OMX Helsinki": "EU", "Oslo OBX": "EU",
+    "Nikkei 225": "APAC", "Hang Seng": "APAC", "Shanghai Composite": "APAC",
+    "Shenzhen Component": "APAC", "CSI 300": "APAC", "Straits Times": "APAC",
+    "ASX 200": "APAC", "All Ordinaries": "APAC", "BSE Sensex": "APAC",
+    "Nifty 50": "APAC", "KOSPI": "APAC", "Taiwan Weighted": "APAC",
+    "Jakarta Composite": "APAC", "KLCI Malaysia": "APAC", "NZX 50": "APAC",
+    "PSEi Philippines": "APAC", "SET Thailand": "APAC",
+    "Bovespa Brazil": "SA", "MERVAL Argentina": "SA", "IPSA Chile": "SA",
+    "TA-125 Israel": "MEA", "JSE Top 40": "MEA",
+    "EFA International": "ETF", "EEM Emerging": "ETF", "VGK Europe ETF": "ETF",
+    "VPL Pacific ETF": "ETF", "VWO EM ETF": "ETF", "SPY US ETF": "ETF"
 }
 
-REGION_COLORS = {"NA":"#1f77b4","EU":"#2ca02c","APAC":"#ff7f0e",
-                 "SA":"#d62728","MEA":"#9467bd","ETF":"#8c564b"}
+REGION_COLORS = {
+    "NA": "#1f77b4",
+    "EU": "#2ca02c",
+    "APAC": "#ff7f0e",
+    "SA": "#d62728",
+    "MEA": "#9467bd",
+    "ETF": "#8c564b"
+}
 
-# ── SIDEBAR ──
+# ── SIDEBAR CONTROLS ──
 with st.sidebar:
-    st.header("🎛️ Controls")
-    period = st.selectbox("📅 Period",["1mo","3mo","6mo","1y","2y"],index=3)
-    preset = st.selectbox("⚡ Quick Preset",
-        ["Major 12","Americas","Europe","Asia-Pacific","All Available"])
-    threshold = st.slider("🎚️ Sankey Threshold",0.2,0.9,0.5,0.05)
+    st.header("🎛️ Parameters")
+    period = st.selectbox("📅 Time Period", ["1mo", "3mo", "6mo", "1y", "2y"], index=3)
+    preset = st.selectbox(
+        "⚡ Quick Preset",
+        ["Major Global 12", "Americas", "Europe", "Asia-Pacific", "All 54 Indices"]
+    )
+    threshold = st.slider("🎚️ Sankey Minimum |Correlation|", 0.1, 0.9, 0.5, 0.05)
 
     preset_map = {
-        "Major 12":["S&P 500","NASDAQ","Dow Jones","FTSE 100","DAX",
-                     "Nikkei 225","Hang Seng","Sensex","ASX 200","Bovespa","KOSPI","CAC 40"],
-        "Americas":["S&P 500","NASDAQ","Dow Jones","Russell 2000","VIX",
-                     "TSX Canada","IPC Mexico","Bovespa","MERVAL","SPY ETF"],
-        "Europe":["FTSE 100","DAX","CAC 40","Euro Stoxx 50","AEX",
-                   "IBEX 35","Swiss SMI","BEL 20","ATX Austria","VGK ETF"],
-        "Asia-Pacific":["Nikkei 225","Hang Seng","Shanghai","Sensex","Nifty 50",
-                         "KOSPI","ASX 200","Straits Times","Taiwan","VPL ETF"],
-        "All Available": list(INDICES.keys()),
+        "Major Global 12": [
+            "S&P 500", "NASDAQ", "Dow Jones", "FTSE 100", "DAX",
+            "Nikkei 225", "Hang Seng", "BSE Sensex", "ASX 200",
+            "Bovespa Brazil", "KOSPI", "CAC 40"
+        ],
+        "Americas": [
+            "S&P 500", "NASDAQ", "Dow Jones", "Russell 2000", "VIX Index",
+            "TSX Canada", "IPC Mexico", "Bovespa Brazil", "MERVAL Argentina", "SPY US ETF"
+        ],
+        "Europe": [
+            "FTSE 100", "DAX", "CAC 40", "Euro Stoxx 50", "AEX Amsterdam",
+            "IBEX 35", "Swiss SMI", "BEL 20", "ATX Austria", "VGK Europe ETF"
+        ],
+        "Asia-Pacific": [
+            "Nikkei 225", "Hang Seng", "Shanghai Composite", "BSE Sensex", "Nifty 50",
+            "KOSPI", "ASX 200", "Straits Times", "Taiwan Weighted", "VPL Pacific ETF"
+        ],
+        "All 54 Indices": list(INDICES.keys())
     }
-    default_names = preset_map[preset]
-    selected = st.multiselect("🌍 Markets", list(INDICES.keys()), default=default_names)
-
-    st.markdown(f"**Selected:** {len(selected)} indices")
-    run = st.button("🚀 Run Analysis", type="primary", use_container_width=True)
+    
+    default_selection = preset_map[preset]
+    selected = st.multiselect("🌍 Selected Markets", list(INDICES.keys()), default=default_selection)
+    st.caption(f"Currently selected: **{len(selected)}** indices")
 
 if len(selected) < 2:
-    st.warning("⚠️ Select at least 2 markets from the sidebar!")
+    st.warning("⚠️ Please select at least 2 markets from the sidebar.")
     st.stop()
 
-# ── LOAD DATA (Pig: LOAD) ──
-@st.cache_data(ttl=3600)
-def load_data(names, per):
-    syms = {INDICES[n]: n for n in names if n in INDICES}
-    data = {}
-    for sym, name in syms.items():
-        try:
-            h = yf.Ticker(sym).history(period=per)
-            if h is not None and len(h) > 20:
-                data[name] = h["Close"]
-        except:
-            pass
-    return pd.DataFrame(data)
+# ── DATA LOADING FUNCTION (Pig: LOAD) ──
+@st.cache_data(ttl=3600, show_spinner=False)
+def load_market_data(indices_list, time_period):
+    data_dict = {}
+    for name in indices_list:
+        sym = INDICES.get(name)
+        if sym:
+            try:
+                hist = yf.Ticker(sym).history(period=time_period)
+                if hist is not None and len(hist) > 15:
+                    data_dict[name] = hist["Close"]
+            except Exception:
+                pass
+    return pd.DataFrame(data_dict)
 
-with st.spinner("🐷 Loading data (Pig LOAD)..."):
-    prices = load_data(selected, period)
+with st.spinner("🐷 Processing data via Pig analytics replica..."):
+    prices = load_market_data(selected, period)
 
-if prices.shape[1] < 2:
-    st.error("❌ Not enough data. Try different markets or period.")
+if prices.empty or prices.shape[1] < 2:
+    st.error("❌ Insufficient data returned for selection. Please adjust selection or period.")
     st.stop()
 
+# Calculate returns & correlation
 returns = prices.pct_change().dropna()
-returns = returns.fillna(method="ffill").fillna(method="bfill")
+returns = returns.ffill().bfill()
 corr = returns.corr()
 
-# Flatten pairs
+# Flatten pairwise matrix
 pairs = []
-cols = corr.columns.tolist()
-for i in range(len(cols)):
-    for j in range(i+1, len(cols)):
-        pairs.append({"Market 1":cols[i],"Market 2":cols[j],
-                       "Correlation":corr.iloc[i,j]})
-pairs_df = pd.DataFrame(pairs)
-pairs_df["Abs"] = pairs_df["Correlation"].abs()
-pairs_df = pairs_df.sort_values("Abs", ascending=False)
+col_names = corr.columns.tolist()
+for i in range(len(col_names)):
+    for j in range(i + 1, len(col_names)):
+        val = corr.iloc[i, j]
+        pairs.append({
+            "Market 1": col_names[i],
+            "Market 2": col_names[j],
+            "Correlation": val,
+            "Abs_Corr": abs(val)
+        })
+
+pairs_df = pd.DataFrame(pairs).sort_values("Abs_Corr", ascending=False).reset_index(drop=True)
 
 # ── TABS ──
-t1, t2, t3, t4 = st.tabs(["📊 Overview","🔀 Sankey Diagram","🤖 AI Analysis","🐷 Pig Mapping"])
+tab1, tab2, tab3, tab4 = st.tabs(["📊 Overview & Heatmap", "🔀 Sankey Diagram", "🤖 AI Market Analysis", "🐷 Pig Latin Architecture"])
 
-# ══════════ TAB 1: OVERVIEW ══════════
-with t1:
-    c1,c2,c3,c4 = st.columns(4)
-    c1.metric("✅ Indices", prices.shape[1])
-    c2.metric("📈 Trading Days", len(returns))
-    c3.metric("🔗 Pairs", len(pairs_df))
-    c4.metric("📊 Avg Corr", f"{pairs_df['Correlation'].mean():.3f}")
+# ════════════════════════════════════════════════════════
+# TAB 1: OVERVIEW & HEATMAP
+# ════════════════════════════════════════════════════════
+with tab1:
+    m1, m2, m3, m4 = st.columns(4)
+    m1.metric("Loaded Indices", prices.shape[1])
+    m2.metric("Trading Records", len(returns))
+    m3.metric("Pair Combinations", len(pairs_df))
+    m4.metric("Mean Correlation", f"{pairs_df['Correlation'].mean():.3f}")
 
-    st.markdown("### 🔗 Top 15 Correlated Pairs")
-    top = pairs_df.head(15)[["Market 1","Market 2","Correlation"]].copy()
-    top["Correlation"] = top["Correlation"].round(4)
-    st.dataframe(top, use_container_width=True, hide_index=True)
+    st.subheader("🔥 Global Correlation Heatmap")
+    fig_heat = go.Figure(go.Heatmap(
+        z=corr.values,
+        x=corr.columns,
+        y=corr.index,
+        colorscale="RdYlGn",
+        zmid=0,
+        zmin=-1,
+        zmax=1,
+        text=np.round(corr.values, 2),
+        texttemplate="%{text}",
+        textfont={"size": 8},
+        hovertemplate="<b>%{x}</b> ↔ <b>%{y}</b><br>Correlation: %{z:.4f}<extra></extra>"
+    ))
+    fig_heat.update_layout(
+        height=620,
+        margin=dict(l=10, r=10, t=30, b=10),
+        xaxis=dict(tickangle=90, tickfont=dict(size=9)),
+        yaxis=dict(tickfont=dict(size=9))
+    )
+    st.plotly_chart(fig_heat, use_container_width=True)
 
-    st.markdown("### 📊 Correlation Heatmap")
-    fig_h = go.Figure(go.Heatmap(
-        z=corr.values, x=corr.columns, y=corr.index,
-        colorscale="RdYlGn", zmid=0, zmin=-1, zmax=1,
-        text=np.round(corr.values,2), texttemplate="%{text}",
-        textfont={"size":7},
-        hovertemplate="<b>%{x}</b> ↔ <b>%{y}</b><br>r = %{z:.4f}<extra></extra>"))
-    fig_h.update_layout(height=600, xaxis_tickangle=90,
-        xaxis_tickfont_size=8, yaxis_tickfont_size=8,
-        title="Correlation Heatmap")
-    st.plotly_chart(fig_h, use_container_width=True)
+    st.subheader("🏆 Top 10 Strongest Correlations")
+    top10 = pairs_df.head(10)[["Market 1", "Market 2", "Correlation"]].copy()
+    top10["Correlation"] = top10["Correlation"].round(4)
+    st.dataframe(top10, use_container_width=True, hide_index=True)
 
-# ══════════ TAB 2: SANKEY DIAGRAM ══════════
-with t2:
-    st.markdown("## 🔀 Sankey Diagram – Market Correlations")
-    st.info("🟢 Green = Positive Correlation | 🔴 Red = Negative | Thickness = Strength")
+# ════════════════════════════════════════════════════════
+# TAB 2: SANKEY DIAGRAM
+# ════════════════════════════════════════════════════════
+with tab2:
+    st.subheader("🔀 Global Inter-Market Correlation Flow")
+    st.caption("🟢 Green Link = Positive Correlation | 🔴 Red Link = Inverse/Hedge | Thickness = Strength")
 
-    sig = pairs_df[pairs_df["Abs"] >= threshold].head(100)
-    if len(sig) == 0:
-        threshold = pairs_df["Abs"].quantile(0.7)
-        sig = pairs_df[pairs_df["Abs"] >= threshold].head(100)
+    sig_pairs = pairs_df[pairs_df["Abs_Corr"] >= threshold].head(90)
+    if len(sig_pairs) == 0:
+        fallback_val = float(pairs_df["Abs_Corr"].quantile(0.6))
+        sig_pairs = pairs_df[pairs_df["Abs_Corr"] >= fallback_val].head(90)
 
-    nodes = sorted(set(sig["Market 1"].tolist() + sig["Market 2"].tolist()))
-    nidx = {n: i for i, n in enumerate(nodes)}
+    nodes = sorted(list(set(sig_pairs["Market 1"].tolist() + sig_pairs["Market 2"].tolist())))
+    node_idx = {n: i for i, n in enumerate(nodes)}
+    node_colors = [REGION_COLORS.get(REGIONS.get(n, "ETF"), "#999999") for n in nodes]
 
-    def get_region_color(name):
-        r = REGIONS.get(name, "ETF").split()[-1]
-        return REGION_COLORS.get(r, "#999")
+    srcs, tgts, vals, link_cols, labels = [], [], [], [], []
+    for _, r in sig_pairs.iterrows():
+        m1, m2, c = r["Market 1"], r["Market 2"], r["Correlation"]
+        if m1 in node_idx and m2 in node_idx:
+            srcs.append(node_idx[m1])
+            tgts.append(node_idx[m2])
+            vals.append(abs(c))
+            op = max(0.2, min(0.75, abs(c)))
+            if c > 0:
+                link_cols.append(f"rgba(34, 139, 34, {op:.2f})")
+            else:
+                link_cols.append(f"rgba(220, 20, 60, {op:.2f})")
+            labels.append(f"r = {c:.3f}")
 
-    node_colors = [get_region_color(n) for n in nodes]
-
-    src, tgt, val, lcol, llbl = [], [], [], [], []
-    for _, row in sig.iterrows():
-        m1, m2, c = row["Market 1"], row["Market 2"], row["Correlation"]
-        if m1 in nidx and m2 in nidx:
-            src.append(nidx[m1]); tgt.append(nidx[m2])
-            val.append(abs(c))
-            op = max(0.15, min(0.7, abs(c)))
-            lcol.append(f"rgba(34,139,34,{op})" if c > 0 else f"rgba(220,20,60,{op})")
-            llbl.append(f"r={c:.3f}")
-
-    fig_s = go.Figure(go.Sankey(
+    fig_sankey = go.Figure(go.Sankey(
         arrangement="snap",
-        node=dict(pad=12, thickness=18, line=dict(color="black",width=0.5),
-                  label=nodes, color=node_colors,
-                  hovertemplate="<b>%{label}</b><br>Flow: %{value:.2f}<extra></extra>"),
-        link=dict(source=src, target=tgt, value=val, color=lcol, label=llbl,
-                  hovertemplate="<b>%{source.label}</b> ↔ <b>%{target.label}</b><br>%{label}<extra></extra>")))
+        node=dict(
+            pad=15,
+            thickness=20,
+            line=dict(color="black", width=0.5),
+            label=nodes,
+            color=node_colors,
+            hovertemplate="<b>%{label}</b><extra></extra>"
+        ),
+        link=dict(
+            source=srcs,
+            target=tgts,
+            value=vals,
+            color=link_cols,
+            label=labels,
+            hovertemplate="<b>%{source.label}</b> ↔ <b>%{target.label}</b><br>%{label}<extra></extra>"
+        )
+    ))
 
-    fig_s.update_layout(
-        title=f"<b>🐷 Pig Analytics Sankey</b> | {len(sig)} pairs | threshold ≥ {threshold:.2f}",
-        font=dict(size=9), width=1400, height=800, paper_bgcolor="white")
-    st.plotly_chart(fig_s, use_container_width=True)
+    fig_sankey.update_layout(
+        height=680,
+        margin=dict(l=15, r=15, t=30, b=15),
+        font=dict(size=10)
+    )
+    st.plotly_chart(fig_sankey, use_container_width=True)
 
-    # Regional Sankey
-    st.markdown("### 🌍 Regional Sankey")
-    region_map = {}
-    for n in nodes:
-        r = REGIONS.get(n,"ETF").split()[-1]
-        region_map.setdefault(r, []).append(n)
+    # Legend display
+    leg_cols = st.columns(len(REGION_COLORS))
+    for i, (k, col) in enumerate(REGION_COLORS.items()):
+        with leg_cols[i]:
+            st.markdown(
+                f"<div style='background-color:{col};color:white;text-align:center;padding:4px;border-radius:4px;font-size:11px;font-weight:bold;'>{k}</div>",
+                unsafe_allow_html=True
+            )
 
-    regions_list = list(region_map.keys())
-    rcorr = pd.DataFrame(index=regions_list, columns=regions_list, dtype=float)
-    for r1 in regions_list:
-        for r2 in regions_list:
-            i1 = [c for c in corr.columns if REGIONS.get(c,"X").split()[-1]==r1]
-            i2 = [c for c in corr.columns if REGIONS.get(c,"X").split()[-1]==r2]
-            if i1 and i2:
-                sub = corr.loc[[x for x in i1 if x in corr.index],
-                               [x for x in i2 if x in corr.columns]]
-                rcorr.loc[r1,r2] = sub.values.mean() if r1!=r2 else sub.values[np.triu_indices_from(sub.values,1)].mean()
+# ════════════════════════════════════════════════════════
+# TAB 3: AI ANALYSIS (NO API KEY)
+# ════════════════════════════════════════════════════════
+with tab3:
+    st.subheader("🤖 Rule-Based AI Analytical Engine")
 
-    ridx = {r:i for i,r in enumerate(regions_list)}
-    rs,rt,rv,rc2,rl2 = [],[],[],[],[]
-    for i,r1 in enumerate(regions_list):
-        for j,r2 in enumerate(regions_list):
-            if i<j:
-                v = rcorr.loc[r1,r2]
-                if pd.notna(v) and abs(v)>0.05:
-                    rs.append(ridx[r1]); rt.append(ridx[r2]); rv.append(abs(v))
-                    op = max(0.25,min(0.8,abs(v)))
-                    rc2.append(f"rgba(34,139,34,{op})" if v>0 else f"rgba(220,20,60,{op})")
-                    rl2.append(f"r={v:.3f}")
+    mean_corr = float(pairs_df["Correlation"].mean())
+    high_corr_count = int(len(pairs_df[pairs_df["Correlation"] >= 0.7]))
+    neg_corr_count = int(len(pairs_df[pairs_df["Correlation"] < 0]))
+    total_pairs = max(len(pairs_df), 1)
 
-    fig_r = go.Figure(go.Sankey(
-        node=dict(pad=30,thickness=28,label=regions_list,
-                  color=[REGION_COLORS.get(r,"#999") for r in regions_list]),
-        link=dict(source=rs,target=rt,value=rv,color=rc2,label=rl2)))
-    fig_r.update_layout(title="Regional Correlation Sankey",height=500)
-    st.plotly_chart(fig_r, use_container_width=True)
+    selected_regs = list(set([REGIONS.get(x, "ETF") for x in corr.columns]))
+    diversification_score = max(0, min(100, int(100 - (mean_corr * 100) + (len(selected_regs) * 10))))
 
-# ══════════ TAB 3: AI ANALYSIS (NO API KEY) ══════════
-with t3:
-    st.markdown("## 🤖 AI Analysis (No API Key – Rule-Based Engine)")
-
-    avg_c = pairs_df["Correlation"].mean()
-    strong = len(pairs_df[pairs_df["Correlation"]>=0.7])
-    neg = len(pairs_df[pairs_df["Correlation"]<0])
-    total = len(pairs_df)
-    regs = set(REGIONS.get(n,"X").split()[-1] for n in corr.columns)
-    div_score = max(0, min(100, 100 - avg_c*100 + len(regs)*12))
-
-    st.markdown(f"""
-### 🎯 Diversification Score: `{div_score:.0f}/100`
-{"🟢 **EXCELLENT** – Well diversified" if div_score>70 else "🟡 **MODERATE** – Some diversification" if div_score>40 else "🔴 **LOW** – High concentration risk"}
-
-### 📈 Correlation Summary
-| Metric | Value |
-|--------|-------|
-| Average Correlation | `{avg_c:.4f}` |
-| Strong Positive Pairs (≥0.7) | `{strong}` ({strong/max(total,1)*100:.1f}%) |
-| Negative Pairs | `{neg}` ({neg/max(total,1)*100:.1f}%) |
-| Regions Covered | `{len(regs)}` ({', '.join(regs)}) |
-
-### 🔍 Key Findings
-""")
-
-    if strong > total*0.3:
-        st.warning(f"⚠️ **High Concentration:** {strong}/{total} pairs ({strong/max(total,1)*100:.0f}%) are strongly correlated. Limited diversification benefit.")
+    if diversification_score >= 70:
+        score_badge = "🟢 **OPTIMAL DIVERSIFICATION** (Low systemic co-movement)"
+    elif diversification_score >= 40:
+        score_badge = "🟡 **MODERATE DIVERSIFICATION** (Balanced global exposure)"
     else:
-        st.success("✅ **Good Diversification:** Most pairs show moderate/low correlation.")
+        score_badge = "🔴 **HIGH CONCENTRATION RISK** (Markets move in lockstep)"
 
-    if len(regs) >= 4:
-        st.success(f"🌍 **Excellent Geographic Spread:** {len(regs)} regions covered.")
-    elif len(regs) >= 2:
-        st.info(f"🌍 **Moderate Spread:** {len(regs)} regions. Add more regions for better diversification.")
-    else:
-        st.warning("⚠️ **Single Region:** All markets from same region. High geographic risk.")
+    st.markdown(f"### Portfolio Diversification Health: `{diversification_score}/100`")
+    st.markdown(score_badge)
 
-    if neg > 0:
-        st.info(f"🛡️ **Hedging Found:** {neg} negatively correlated pairs can hedge each other.")
-    else:
-        st.info("ℹ️ **No Natural Hedges:** All markets move in same direction.")
+    c_left, c_right = st.columns(2)
+    with c_left:
+        st.markdown("**Core Metrics:**")
+        st.write(f"- Global Average Correlation: `{mean_corr:.4f}`")
+        st.write(f"- High Risk Redundant Pairs (r ≥ 0.70): `{high_corr_count}` ({high_corr_count / total_pairs * 100:.1f}%)")
+        st.write(f"- Hedging / Negative Pairs (r < 0): `{neg_corr_count}` ({neg_corr_count / total_pairs * 100:.1f}%)")
+        st.write(f"- Distinct Continents/Sectors: `{len(selected_regs)}` ({', '.join(selected_regs)})")
 
-    st.markdown("### 💡 AI Recommendations")
-    recs = []
-    if avg_c > 0.6:
-        recs.append("1️⃣ **Reduce Concentration:** Add uncorrelated assets (commodities, bonds, different regions).")
-    if len(regs) < 3:
-        recs.append("2️⃣ **Geographic Expansion:** Add markets from missing regions (Asia, South America, Africa).")
-    if neg == 0:
-        recs.append("3️⃣ **Add Hedges:** Include VIX or inverse ETFs for downside protection.")
-    recs.append(f"4️⃣ **Monitor Changes:** Correlations INCREASE during crises. Review quarterly.")
-    recs.append(f"5️⃣ **Position Sizing:** Reduce combined exposure to highly correlated pairs.")
-    for r in recs:
-        st.info(r)
+    with c_right:
+        st.markdown("**Algorithmic Insights:**")
+        if mean_corr > 0.65:
+            st.warning("⚠️ **High Global Integration:** Heavy correlation across selected markets. Shocks in one market will cascade rapidly.")
+        else:
+            st.success("✅ **Favorable Dispersion:** Non-synchronized price discovery provides strong downside cushioning.")
 
-    # Pair analyzer
-    st.markdown("---")
-    st.markdown("### 🔬 Pair Deep Analysis")
-    c1, c2 = st.columns(2)
-    avail = corr.columns.tolist()
-    with c1: p1 = st.selectbox("Market 1", avail, key="p1")
-    with c2: p2 = st.selectbox("Market 2", [x for x in avail if x!=p1], key="p2")
+        if neg_corr_count > 0:
+            st.info("🛡️ **Active Hedges Detected:** Inverse co-movement assets present (e.g., VIX or distinct market regimes).")
+        else:
+            st.warning("⚠️ **Zero Negative Correlation:** Portfolio lacks an inherent structural market-neutral hedge.")
 
-    if p1 and p2 and p1 != p2:
-        cv = corr.loc[p1, p2]
-        cat = ("🔗 Near Perfect", "📈 Strong +", "📊 Moderate +", "🔀 Weak +",
-               "⚖️ Uncorrelated", "🔄 Weak -", "📉 Moderate -", "🛡️ Strong -")
-        if cv>=0.9: ci=0
-        elif cv>=0.7: ci=1
-        elif cv>=0.4: ci=2
-        elif cv>=0.1: ci=3
-        elif cv>=-0.1: ci=4
-        elif cv>=-0.4: ci=5
-        elif cv>=-0.7: ci=6
-        else: ci=7
+    st.divider()
 
-        st.markdown(f"### {cat[ci]}: `{p1}` ↔ `{p2}` = **{cv:.4f}**")
+    st.subheader("🔬 Deep Pairwise Inspection")
+    col1, col2 = st.columns(2)
+    with col1:
+        p1 = st.selectbox("Market A", corr.columns.tolist(), index=0, key="pair_a")
+    with col2:
+        rem_opts = [x for x in corr.columns.tolist() if x != p1]
+        p2 = st.selectbox("Market B", rem_opts, index=0, key="pair_b")
 
-        r1 = REGIONS.get(p1,"?").split()[-1]
-        r2 = REGIONS.get(p2,"?").split()[-1]
-        same = r1 == r2
+    if p1 and p2:
+        c_val = float(corr.loc[p1, p2])
+        r_a = REGIONS.get(p1, "Unknown")
+        r_b = REGIONS.get(p2, "Unknown")
 
-        st.markdown(f"""
-**Regions:** {p1} ({r1}) ↔ {p2} ({r2}) {"– Same region" if same else "– Different regions"}
+        if c_val >= 0.8:
+            interp = "Near-identical movement. Redundant exposure; zero diversification benefit."
+            action = "Consider holding only one to free up capital."
+        elif c_val >= 0.5:
+            interp = "Strong positive co-movement. Significant shared economic exposure."
+            action = "Provides partial liquidity diversification but shared macro risk."
+        elif c_val >= 0.1:
+            interp = "Weak positive correlation. Ideal for portfolio stability."
+            action = "Excellent complementary pairing to minimize overall drawdown."
+        elif c_val >= -0.1:
+            interp = "Completely uncorrelated. Pure statistical diversification."
+            action = "Greatest volatility reduction benefits."
+        else:
+            interp = "Inverse co-movement. Counter-cyclical market pair."
+            action = "Ideal natural hedging instrument."
 
-**Interpretation:**
-{"These markets move almost identically. NO diversification benefit." if cv>0.85 else
- "Strong co-movement driven by shared economic factors. Limited diversification." if cv>0.6 else
- "Moderate correlation. Partial diversification benefit." if cv>0.3 else
- "Low correlation. Good diversification candidate." if cv>0 else
- "Negative correlation. Natural hedge – moves in opposite direction."}
+        st.markdown(f"#### `{p1}` ({r_a}) ↔ `{p2}` ({r_b}) = **`{c_val:.4f}`**")
+        st.write(f"- **Behavior:** {interp}")
+        st.write(f"- **AI Recommendation:** {action}")
 
-**Advice:**
-{"⚠️ Replace one with uncorrelated asset." if cv>0.7 else
- "✅ Acceptable portfolio combination." if cv>0.3 else
- "🌟 Excellent diversifier – reduces portfolio volatility." if cv>-0.1 else
- "🛡️ Use as hedge for downside protection."}
-""")
-
-        # Rolling correlation
+        # Rolling correlation plot
         if p1 in returns.columns and p2 in returns.columns:
-            rc = returns[p1].rolling(30).corr(returns[p2])
-            fig_rc = go.Figure()
-            fig_rc.add_trace(go.Scatter(x=rc.index,y=rc.values,mode="lines",
-                line=dict(color="steelblue",width=2),fill="tozeroy",
-                fillcolor="rgba(70,130,180,0.1)"))
-            fig_rc.add_hline(y=0,line_color="black",line_width=0.5)
-            fig_rc.update_layout(title=f"Rolling 30-Day Correlation: {p1} ↔ {p2}",
-                height=350, yaxis_range=[-1.1,1.1])
-            st.plotly_chart(fig_rc, use_container_width=True)
+            rolling_series = returns[p1].rolling(30).corr(returns[p2]).dropna()
+            if not rolling_series.empty:
+                fig_roll = go.Figure()
+                fig_roll.add_trace(go.Scatter(
+                    x=rolling_series.index,
+                    y=rolling_series.values,
+                    mode="lines",
+                    name="30D Rolling Corr",
+                    line=dict(color="#4ECDC4", width=2)
+                ))
+                fig_roll.add_hline(y=0, line_dash="dash", line_color="gray")
+                fig_roll.update_layout(
+                    title=f"30-Day Rolling Correlation: {p1} vs {p2}",
+                    height=300,
+                    margin=dict(l=10, r=10, t=30, b=10),
+                    yaxis=dict(range=[-1.05, 1.05])
+                )
+                st.plotly_chart(fig_roll, use_container_width=True)
 
-# ══════════ TAB 4: PIG MAPPING ══════════
-with t4:
-    st.markdown("## 🐷 Apache Pig ↔ Python Mapping")
-    st.markdown("""
-| Pig Latin | Python Equivalent | Used In This App |
-|-----------|-------------------|-----------------|
-| `LOAD` | `yfinance.download()` | ✅ Loading index data |
-| `FOREACH...GENERATE` | `df.pct_change()` | ✅ Computing returns |
-| `FILTER BY` | `df[df['col'] > val]` | ✅ Threshold filtering |
-| `GROUP BY` | `df.groupby()` | ✅ Regional grouping |
-| `CROSS` | `df.corr()` | ✅ Correlation matrix |
-| `JOIN BY` | `pd.merge()` | ✅ Data alignment |
-| `ORDER BY` | `df.sort_values()` | ✅ Sorting pairs |
-| `LIMIT` | `df.head(n)` | ✅ Top N pairs |
-| `FLATTEN` | `df.melt()` | ✅ Flattening matrix |
-| `STORE INTO` | `df.to_csv()` | ✅ Data export |
-| `DUMP` | `st.write()` / `fig.show()` | ✅ Displaying results |
-| `DESCRIBE` | `df.describe()` | ✅ Statistics |
+# ════════════════════════════════════════════════════════
+# TAB 4: PIG LATIN ARCHITECTURE
+# ════════════════════════════════════════════════════════
+with tab4:
+    st.subheader("🐷 Apache Pig ↔ Python Engine Translation")
+    
+    st.table(pd.DataFrame([
+        {"Apache Pig Primitive": "LOAD", "Python Function": "yf.Ticker.history() / pd.read_csv()", "Pipeline Stage": "Data Ingestion"},
+        {"Apache Pig Primitive": "FOREACH...GENERATE", "Python Function": "DataFrame.pct_change()", "Pipeline Stage": "Returns Computation"},
+        {"Apache Pig Primitive": "CROSS", "Python Function": "itertools.combinations() / corr()", "Pipeline Stage": "Matrix Formulation"},
+        {"Apache Pig Primitive": "GROUP BY", "Python Function": "DataFrame.groupby('Region')", "Pipeline Stage": "Regional Aggregation"},
+        {"Apache Pig Primitive": "FILTER BY", "Python Function": "df[df['Abs_Corr'] >= threshold]", "Pipeline Stage": "Threshold Filtering"},
+        {"Apache Pig Primitive": "ORDER BY", "Python Function": "df.sort_values('Abs_Corr', ascending=False)", "Pipeline Stage": "Ranking"},
+        {"Apache Pig Primitive": "DUMP", "Python Function": "st.plotly_chart(fig_sankey)", "Pipeline Stage": "Sankey Flow Rendering"}
+    ]))
 
-### 📜 Equivalent Pig Latin Script
-```pig
--- PIG LATIN EQUIVALENT
-raw = LOAD 'hdfs:///world_indices/*.csv' USING PigStorage(',')
-      AS (date, symbol, close);
-returns = FOREACH (GROUP raw BY symbol) GENERATE
-          FLATTEN(CalcReturns(raw)) AS (date, symbol, ret);
-pairs = CROSS returns AS a, returns AS b;
-joined = FILTER pairs BY a.date == b.date AND a.symbol < b.symbol;
-grouped = GROUP joined BY (a.symbol, b.symbol);
-corr = FOREACH grouped GENERATE group, CORR(joined.a.ret, joined.b.ret);
-ordered = ORDER corr BY ABS($1) DESC;
-STORE ordered INTO 'hdfs:///output/correlations' USING PigStorage(',');
-DUMP (LIMIT ordered 20);
+    st.subheader("📜 Generated Pig Latin Execution Script")
+    st.code(
+        """
+-- =======================================================
+-- APACHE PIG PRODUCTION SCRIPT: WORLD INDICES CORRELATION
+-- =======================================================
+
+-- 1. Ingest historical tick feeds from HDFS
+raw_data = LOAD 'hdfs:///data/indices/*.csv' 
+    USING PigStorage(',') 
+    AS (date:chararray, symbol:chararray, close:double);
+
+-- 2. Clean null records & order by timestamp
+clean_data = FILTER raw_data BY close IS NOT NULL AND close > 
