@@ -121,7 +121,10 @@ def fetch_indices_data(names, selected_period):
                     data[name] = hist["Close"]
             except Exception:
                 pass
-    return pd.DataFrame(data)
+    df = pd.DataFrame(data)
+    # Forward-fill then backfill to synchronize holiday mismatches
+    df = df.ffill().bfill()
+    return df
 
 with st.spinner("🐷 Processing via Apache Pig Analytics Engine Replica..."):
     prices_df = fetch_indices_data(selected, period)
@@ -132,17 +135,26 @@ if prices_df.empty or prices_df.shape[1] < 2:
 
 # Compute Daily Returns (Pig: FOREACH...GENERATE)
 returns_df = prices_df.pct_change().dropna()
-returns_df = returns_df.ffill().bfill()
+returns_df = returns_df.replace([np.inf, -np.inf], np.nan).dropna(how="all")
+
+# Drop any column that has zero standard deviation (constant prices cause NaN in Pearson corr)
+valid_cols = [c for c in returns_df.columns if returns_df[c].std() > 1e-8]
+returns_df = returns_df[valid_cols]
+
+if returns_df.shape[1] < 2:
+    st.error("❌ Not enough non-constant price series returned. Please select additional markets.")
+    st.stop()
 
 # Compute Pairwise Pearson Correlation (Pig: CROSS + CORR)
-corr_matrix = returns_df.corr()
+corr_matrix = returns_df.corr().fillna(0.0)
 
 # Flatten matrix into sorted pairs (Pig: FLATTEN + ORDER BY)
 pair_records = []
 all_cols = corr_matrix.columns.tolist()
 for i in range(len(all_cols)):
     for j in range(i + 1, len(all_cols)):
-        val = float(corr_matrix.iloc[i, j])
+        raw_val = corr_matrix.iloc[i, j]
+        val = 0.0 if (pd.isna(raw_val) or not np.isfinite(raw_val)) else float(raw_val)
         pair_records.append({
             "Market 1": all_cols[i],
             "Market 2": all_cols[j],
@@ -150,7 +162,11 @@ for i in range(len(all_cols)):
             "Abs_Corr": abs(val)
         })
 
-pairs_df = pd.DataFrame(pair_records).sort_values("Abs_Corr", ascending=False).reset_index(drop=True)
+pairs_df = pd.DataFrame(pair_records)
+if not pairs_df.empty:
+    pairs_df = pairs_df.sort_values("Abs_Corr", ascending=False).reset_index(drop=True)
+else:
+    pairs_df = pd.DataFrame(columns=["Market 1", "Market 2", "Correlation", "Abs_Corr"])
 
 # ── APPLICATION TABS ──
 tab1, tab2, tab3, tab4 = st.tabs(["📊 Overview & Heatmap", "🔀 Sankey Diagram", "🤖 AI Market Analysis", "🐷 Pig Latin Architecture"])
@@ -163,7 +179,11 @@ with tab1:
     kpi1.metric("Loaded Markets", prices_df.shape[1])
     kpi2.metric("Trading Records", len(returns_df))
     kpi3.metric("Pair Formulations", len(pairs_df))
-    kpi4.metric("Mean Correlation", "{:.3f}".format(pairs_df["Correlation"].mean()))
+    
+    mean_corr_val = 0.0 if pairs_df.empty else float(pairs_df["Correlation"].mean())
+    if not np.isfinite(mean_corr_val):
+        mean_corr_val = 0.0
+    kpi4.metric("Mean Correlation", "{:.3f}".format(mean_corr_val))
 
     st.subheader("🔥 Global Cross-Market Correlation Heatmap")
     fig_heat = go.Figure(go.Heatmap(
@@ -185,12 +205,15 @@ with tab1:
         xaxis=dict(tickangle=90, tickfont=dict(size=9)),
         yaxis=dict(tickfont=dict(size=9))
     )
-    st.plotly_chart(fig_heat, use_container_width=True)
+    st.plotly_chart(fig_heat)
 
     st.subheader("🏆 Top Correlated Pairs")
-    top_pairs_display = pairs_df.head(10)[["Market 1", "Market 2", "Correlation"]].copy()
-    top_pairs_display["Correlation"] = top_pairs_display["Correlation"].round(4)
-    st.dataframe(top_pairs_display, use_container_width=True, hide_index=True)
+    if not pairs_df.empty:
+        top_pairs_display = pairs_df.head(10)[["Market 1", "Market 2", "Correlation"]].copy()
+        top_pairs_display["Correlation"] = top_pairs_display["Correlation"].round(4)
+        st.dataframe(top_pairs_display, hide_index=True)
+    else:
+        st.info("No pairs available.")
 
 # ════════════════════════════════════════════════════════
 # TAB 2: SANKEY DIAGRAM
@@ -200,59 +223,62 @@ with tab2:
     st.caption("🟢 Green Flow = Positive Co-Movement | 🔴 Red Flow = Inverse / Hedging Channel | Width = Strength")
 
     sig_pairs = pairs_df[pairs_df["Abs_Corr"] >= threshold].head(90)
-    if len(sig_pairs) == 0:
+    if len(sig_pairs) == 0 and not pairs_df.empty:
         fallback = float(pairs_df["Abs_Corr"].quantile(0.6))
         sig_pairs = pairs_df[pairs_df["Abs_Corr"] >= fallback].head(90)
 
-    nodes = sorted(list(set(sig_pairs["Market 1"].tolist() + sig_pairs["Market 2"].tolist())))
-    node_to_idx = {n: i for i, n in enumerate(nodes)}
-    node_colors = [REGION_COLORS.get(REGIONS.get(n, "ETF"), "#999999") for n in nodes]
+    if not sig_pairs.empty:
+        nodes = sorted(list(set(sig_pairs["Market 1"].tolist() + sig_pairs["Market 2"].tolist())))
+        node_to_idx = {n: i for i, n in enumerate(nodes)}
+        node_colors = [REGION_COLORS.get(REGIONS.get(n, "ETF"), "#999999") for n in nodes]
 
-    sources, targets, values, link_colors, hover_labels = [], [], [], [], []
-    for _, row in sig_pairs.iterrows():
-        m1 = row["Market 1"]
-        m2 = row["Market 2"]
-        c_val = float(row["Correlation"])
+        sources, targets, values, link_colors, hover_labels = [], [], [], [], []
+        for _, row in sig_pairs.iterrows():
+            m1 = row["Market 1"]
+            m2 = row["Market 2"]
+            c_val = float(row["Correlation"])
 
-        if m1 in node_to_idx and m2 in node_to_idx:
-            sources.append(node_to_idx[m1])
-            targets.append(node_to_idx[m2])
-            values.append(abs(c_val))
-            opacity = max(0.2, min(0.75, abs(c_val)))
+            if m1 in node_to_idx and m2 in node_to_idx:
+                sources.append(node_to_idx[m1])
+                targets.append(node_to_idx[m2])
+                values.append(max(abs(c_val), 0.01))
+                opacity = max(0.2, min(0.75, abs(c_val)))
 
-            if c_val > 0:
-                link_colors.append("rgba(34, 139, 34, {:.2f})".format(opacity))
-            else:
-                link_colors.append("rgba(220, 20, 60, {:.2f})".format(opacity))
+                if c_val > 0:
+                    link_colors.append("rgba(34, 139, 34, {:.2f})".format(opacity))
+                else:
+                    link_colors.append("rgba(220, 20, 60, {:.2f})".format(opacity))
 
-            hover_labels.append("r = {:.3f}".format(c_val))
+                hover_labels.append("r = {:.3f}".format(c_val))
 
-    fig_sankey = go.Figure(go.Sankey(
-        arrangement="snap",
-        node=dict(
-            pad=15,
-            thickness=20,
-            line=dict(color="black", width=0.5),
-            label=nodes,
-            color=node_colors,
-            hovertemplate="<b>%{label}</b><extra></extra>"
-        ),
-        link=dict(
-            source=sources,
-            target=targets,
-            value=values,
-            color=link_colors,
-            label=hover_labels,
-            hovertemplate="<b>%{source.label}</b> ↔ <b>%{target.label}</b><br>%{label}<extra></extra>"
+        fig_sankey = go.Figure(go.Sankey(
+            arrangement="snap",
+            node=dict(
+                pad=15,
+                thickness=20,
+                line=dict(color="black", width=0.5),
+                label=nodes,
+                color=node_colors,
+                hovertemplate="<b>%{label}</b><extra></extra>"
+            ),
+            link=dict(
+                source=sources,
+                target=targets,
+                value=values,
+                color=link_colors,
+                label=hover_labels,
+                hovertemplate="<b>%{source.label}</b> ↔ <b>%{target.label}</b><br>%{label}<extra></extra>"
+            )
+        ))
+
+        fig_sankey.update_layout(
+            height=660,
+            margin=dict(l=10, r=10, t=30, b=10),
+            font=dict(size=10)
         )
-    ))
-
-    fig_sankey.update_layout(
-        height=660,
-        margin=dict(l=10, r=10, t=30, b=10),
-        font=dict(size=10)
-    )
-    st.plotly_chart(fig_sankey, use_container_width=True)
+        st.plotly_chart(fig_sankey)
+    else:
+        st.warning("No significant relationships found matching threshold. Lower threshold in sidebar.")
 
     # Regional Legend
     leg_cols = st.columns(len(REGION_COLORS))
@@ -269,13 +295,27 @@ with tab2:
 with tab3:
     st.subheader("🤖 Algorithmic AI Market Insights (Rule-Based Engine)")
 
-    avg_corr = float(pairs_df["Correlation"].mean())
-    high_corr_count = int(len(pairs_df[pairs_df["Correlation"] >= 0.70]))
-    neg_corr_count = int(len(pairs_df[pairs_df["Correlation"] < 0]))
-    total_combinations = max(len(pairs_df), 1)
+    # Safe statistical extractions protected against NaN
+    if not pairs_df.empty:
+        raw_avg = pairs_df["Correlation"].mean()
+        avg_corr = 0.0 if (pd.isna(raw_avg) or not np.isfinite(raw_avg)) else float(raw_avg)
+        high_corr_count = int(len(pairs_df[pairs_df["Correlation"] >= 0.70]))
+        neg_corr_count = int(len(pairs_df[pairs_df["Correlation"] < 0]))
+        total_combinations = max(len(pairs_df), 1)
+    else:
+        avg_corr = 0.0
+        high_corr_count = 0
+        neg_corr_count = 0
+        total_combinations = 1
 
     regions_selected = list(set([REGIONS.get(m, "ETF") for m in corr_matrix.columns]))
-    diversification_score = max(0, min(100, int(100 - (avg_corr * 100) + (len(regions_selected) * 10))))
+    
+    # Fully protected diversification score calculation
+    score_raw = 100.0 - (avg_corr * 100.0) + (float(len(regions_selected)) * 10.0)
+    if pd.isna(score_raw) or not np.isfinite(score_raw):
+        diversification_score = 50
+    else:
+        diversification_score = int(max(0.0, min(100.0, score_raw)))
 
     if diversification_score >= 70:
         score_badge = "🟢 **OPTIMAL DIVERSIFICATION** (Strong independence across regimes)"
@@ -315,10 +355,14 @@ with tab3:
         m_a = st.selectbox("Select Benchmark Market A", corr_matrix.columns.tolist(), index=0, key="m_a")
     with p_col2:
         rem_list = [x for x in corr_matrix.columns.tolist() if x != m_a]
+        if not rem_list:
+            rem_list = corr_matrix.columns.tolist()
         m_b = st.selectbox("Select Target Market B", rem_list, index=0, key="m_b")
 
-    if m_a and m_b:
-        corr_val = float(corr_matrix.loc[m_a, m_b])
+    if m_a and m_b and m_a != m_b:
+        corr_val_raw = corr_matrix.loc[m_a, m_b]
+        corr_val = 0.0 if (pd.isna(corr_val_raw) or not np.isfinite(corr_val_raw)) else float(corr_val_raw)
+        
         reg_a = REGIONS.get(m_a, "Unknown")
         reg_b = REGIONS.get(m_b, "Unknown")
 
@@ -360,7 +404,7 @@ with tab3:
                     margin=dict(l=10, r=10, t=30, b=10),
                     yaxis=dict(range=[-1.05, 1.05])
                 )
-                st.plotly_chart(fig_roll, use_container_width=True)
+                st.plotly_chart(fig_roll)
 
 # ════════════════════════════════════════════════════════
 # TAB 4: PIG LATIN ARCHITECTURE
